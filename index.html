@@ -1,0 +1,504 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jaakko's First Snake Game</title>
+
+  <style>
+    /* ── Reset ─────────────────────────────────────────────── */
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    /* ── Page layout ────────────────────────────────────────── */
+    body {
+      background: #f2f2f0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      font-family: 'Helvetica Neue', Arial, sans-serif;
+      color: #1a1a1a;
+    }
+
+    /* ── Top header bar ─────────────────────────────────────── */
+    header {
+      width: 100%;
+      background: #fff;
+      border-bottom: 3px solid #1a1a1a;
+      padding: 0 2rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 56px;
+    }
+
+    /* Sanoma logo: boxed wordmark + italic tagline */
+    .sanoma-logo {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .sanoma-wordmark {
+      display: inline-flex;
+      align-items: center;
+      border: 2.5px solid #1a1a1a;
+      padding: 3px 8px;
+    }
+
+    .sanoma-wordmark span {
+      font-size: 0.85rem;
+      font-weight: 900;
+      letter-spacing: 0.35em;
+      text-transform: lowercase;
+      color: #1a1a1a;
+      line-height: 1;
+    }
+
+    .sanoma-tagline {
+      font-size: 0.65rem;
+      font-style: italic;
+      color: #1a1a1a;
+      letter-spacing: 0.01em;
+    }
+
+    /* Section label shown on the right side of the header */
+    .header-tag {
+      font-size: 0.7rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #888;
+    }
+
+    /* ── Main game container ────────────────────────────────── */
+    .game-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+      gap: 0;
+    }
+
+    .game-title {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: #1a1a1a;
+      margin-bottom: 0.2rem;
+      align-self: flex-start;
+    }
+
+    .game-subtitle {
+      font-size: 0.78rem;
+      color: #888;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 1.2rem;
+      align-self: flex-start;
+    }
+
+    /* ── Score board (sits directly above the canvas) ────────── */
+    #score-board {
+      display: flex;
+      gap: 0;
+      margin-bottom: 0;
+      align-self: stretch;
+      border-top: 2px solid #1a1a1a;
+      border-bottom: 1px solid #ddd;
+      background: #fff;
+    }
+
+    .score-cell {
+      flex: 1;
+      padding: 0.5rem 1.2rem;
+      border-right: 1px solid #ddd;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #888;
+    }
+
+    .score-cell:last-child { border-right: none; }
+
+    /* Large numeric value inside each score cell */
+    .score-cell .val {
+      display: block;
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: #1a1a1a;
+      letter-spacing: -0.02em;
+      margin-top: 0.1rem;
+    }
+
+    /* ── Canvas ─────────────────────────────────────────────── */
+    canvas {
+      border: 1px solid #ccc;
+      border-top: none; /* score-board provides the top border */
+      display: block;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.08);
+    }
+
+    /* ── Status / instruction message below the canvas ────────── */
+    #message {
+      margin-top: 1rem;
+      font-size: 0.82rem;
+      color: #888;
+      letter-spacing: 0.04em;
+      min-height: 1.4em;
+      align-self: flex-start;
+    }
+
+    #message strong { color: #1a1a1a; }
+
+    /* Red alert style used on game over */
+    #message.alert { color: #c8102e; font-weight: 700; font-size: 0.88rem; }
+
+    /* ── Brand legend below the canvas ─────────────────────── */
+    .legend {
+      display: flex;
+      gap: 1.2rem;
+      margin-top: 1.4rem;
+      align-self: flex-start;
+      border-top: 1px solid #ddd;
+      padding-top: 1rem;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #555;
+      letter-spacing: 0.05em;
+    }
+
+    /* Small colour swatch matching the in-game food tile */
+    .legend-dot {
+      width: 18px;
+      height: 12px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── Header: Sanoma brand + section label ─────────────── -->
+  <header>
+    <div class="sanoma-logo">
+      <div class="sanoma-wordmark"><span>sanoma</span></div>
+      <div class="sanoma-tagline">Aina tulee sanomista.</div>
+    </div>
+    <div class="header-tag">Interactive</div>
+  </header>
+
+  <!-- ── Game container ──────────────────────────────────── -->
+  <div class="game-wrap">
+    <div class="game-title">Jaakko's First Snake Game</div>
+    <div class="game-subtitle">Collect the brands — avoid the walls</div>
+
+    <!-- Score board: current score, personal best, last brand eaten -->
+    <div id="score-board">
+      <div class="score-cell">Score<span class="val" id="score">0</span></div>
+      <div class="score-cell">Best<span class="val" id="best">0</span></div>
+      <div class="score-cell">Eaten<span class="val" id="eaten">—</span></div>
+    </div>
+
+    <!-- Game canvas: 440×440 px, 20×20 grid of 22 px cells -->
+    <canvas id="canvas" width="440" height="440"></canvas>
+
+    <!-- Dynamic hint / game-over message -->
+    <div id="message">Press <strong>SPACE</strong> or <strong>Enter</strong> to start</div>
+
+    <!-- Point values for each brand food tile -->
+    <div class="legend">
+      <div class="legend-item"><div class="legend-dot" style="background:#0072bb"></div>HS.fi — 1 pt</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#da2128"></div>IS.fi — 2 pts</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#FFCC00;border:1px solid #ddd"></div>B2B — 3 pts</div>
+    </div>
+  </div>
+
+  <script>
+    // ── DOM references ─────────────────────────────────────────
+    const canvas  = document.getElementById('canvas');
+    const ctx     = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const bestEl  = document.getElementById('best');
+    const eatenEl = document.getElementById('eaten');
+    const msgEl   = document.getElementById('message');
+
+    // ── Grid constants ─────────────────────────────────────────
+    const GRID = 22;                               // pixels per cell
+    const COLS = Math.floor(canvas.width  / GRID); // 20 columns
+    const ROWS = Math.floor(canvas.height / GRID); // 20 rows
+    const TICK = 120;                              // ms between game steps
+
+    // Direction vectors: [dx, dy]
+    const DIR = { UP:[0,-1], DOWN:[0,1], LEFT:[-1,0], RIGHT:[1,0] };
+
+    // ── Brand food definitions ──────────────────────────────────
+    // Each brand appears as one tile on the board at all times.
+    // bg/fg are the tile colours; pts is the score value when eaten.
+    const BRANDS = [
+      { label: 'HS.fi', bg: '#0072bb', fg: '#fff',     pts: 1 }, // Helsingin Sanomat blue
+      { label: 'IS.fi', bg: '#da2128', fg: '#fff',     pts: 2 }, // Ilta-Sanomat red
+      { label: 'B2B',   bg: '#FFCC00', fg: '#1a1a1a',  pts: 3 }, // Sanoma B2B yellow
+    ];
+
+    // ── Mutable game state ─────────────────────────────────────
+    let snake;      // array of {x, y} from head to tail
+    let dir;        // current movement direction (applied each step)
+    let nextDir;    // queued direction (set on keydown, applied next step)
+    let foods;      // array of {x, y, brand} — one tile per BRANDS entry
+    let score;
+    let best;
+    let lastEaten;  // label of the most recently eaten brand
+    let gameState;  // 'idle' | 'running' | 'dead'
+    let intervalId; // setInterval handle for the game loop
+
+    // Restore personal best from localStorage
+    best = parseInt(localStorage.getItem('jaakkoSnakeBest') || '0');
+    bestEl.textContent = best;
+    gameState = 'idle';
+
+    // ── Helper: find a random empty cell ───────────────────────
+    // exclude: array of {x,y} positions to treat as occupied
+    // (snake body is always included automatically)
+    function randomCell(exclude) {
+      const blocked = new Set([
+        ...snake.map(s => `${s.x},${s.y}`),
+        ...exclude.map(f => `${f.x},${f.y}`),
+      ]);
+      let pos;
+      do {
+        pos = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
+      } while (blocked.has(`${pos.x},${pos.y}`));
+      return pos;
+    }
+
+    // Place one food tile per brand at random empty cells
+    function spawnFoods() {
+      foods = [];
+      for (const brand of BRANDS) {
+        const pos = randomCell(foods);
+        foods.push({ ...pos, brand });
+      }
+    }
+
+    // Reset game state and render the initial frame (no loop started yet)
+    function init() {
+      snake = [
+        { x: 10, y: 10 },
+        { x: 9,  y: 10 },
+        { x: 8,  y: 10 },
+      ];
+      dir     = DIR.RIGHT;
+      nextDir = DIR.RIGHT;
+      score   = 0;
+      lastEaten = null;
+      scoreEl.textContent = 0;
+      eatenEl.textContent = '—';
+      spawnFoods();
+      draw();
+    }
+
+    // ── Game loop step (called every TICK ms) ──────────────────
+    function step() {
+      // Commit the queued direction
+      dir = nextDir;
+
+      const head = { x: snake[0].x + dir[0], y: snake[0].y + dir[1] };
+
+      // Wall collision → game over
+      if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) return die();
+      // Self collision → game over
+      if (snake.some(s => s.x === head.x && s.y === head.y)) return die();
+
+      snake.unshift(head); // move head forward
+
+      // Check if the new head landed on a food tile
+      const hitIdx = foods.findIndex(f => f.x === head.x && f.y === head.y);
+      if (hitIdx !== -1) {
+        const hit = foods[hitIdx];
+        score += hit.brand.pts;
+        scoreEl.textContent = score;
+        lastEaten = hit.brand.label;
+        eatenEl.textContent = hit.brand.label;
+
+        // Persist new personal best
+        if (score > best) {
+          best = score;
+          bestEl.textContent = best;
+          localStorage.setItem('jaakkoSnakeBest', best);
+        }
+
+        // Respawn the eaten tile at a new empty position
+        const newPos = randomCell(foods.filter((_, i) => i !== hitIdx));
+        foods[hitIdx] = { ...newPos, brand: hit.brand };
+      } else {
+        snake.pop(); // no food eaten: remove tail to maintain length
+      }
+
+      draw();
+    }
+
+    // Stop the loop and show the game-over state
+    function die() {
+      clearInterval(intervalId);
+      gameState = 'dead';
+      drawOverlay();
+      msgEl.className = 'alert';
+      msgEl.textContent = `Game over — Score: ${score} — Press SPACE to play again`;
+    }
+
+    // Initialise and start the game loop
+    function start() {
+      init();
+      gameState = 'running';
+      msgEl.className = '';
+      msgEl.innerHTML = 'Arrow keys or <strong>WASD</strong> to steer';
+      clearInterval(intervalId);
+      intervalId = setInterval(step, TICK);
+    }
+
+    // ── Drawing ────────────────────────────────────────────────
+
+    // Full redraw: background → food → snake (order matters for layering)
+    function draw() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawBg();
+      drawFoods();
+      drawSnake();
+    }
+
+    // White canvas with a barely-visible grid overlay
+    function drawBg() {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = '#f0f0ee';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= canvas.width; x += GRID) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
+      }
+      for (let y = 0; y <= canvas.height; y += GRID) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
+      }
+    }
+
+    // Draw each snake segment; head is black, body fades to mid-gray
+    function drawSnake() {
+      snake.forEach((seg, i) => {
+        const t = i / Math.max(snake.length - 1, 1); // 0 at head, 1 at tail
+        if (i === 0) {
+          ctx.fillStyle = '#1a1a1a';
+        } else {
+          const v = Math.round(30 + t * 120); // darkest near head, lighter at tail
+          ctx.fillStyle = `rgb(${v},${v},${v})`;
+        }
+        const pad = i === 0 ? 1 : 2; // head is slightly larger than body segments
+        ctx.fillRect(seg.x * GRID + pad, seg.y * GRID + pad, GRID - pad*2, GRID - pad*2);
+      });
+
+      // Two white pixel dots as eyes, positioned based on travel direction
+      ctx.fillStyle = '#ffffff';
+      const [ex1, ey1, ex2, ey2] = getEyePositions(snake[0]);
+      ctx.fillRect(ex1, ey1, 3, 3);
+      ctx.fillRect(ex2, ey2, 3, 3);
+    }
+
+    // Returns pixel coordinates for the two eye dots on the head cell
+    function getEyePositions(head) {
+      const cx = head.x * GRID;
+      const cy = head.y * GRID;
+      if (dir === DIR.RIGHT) return [cx+15, cy+4,  cx+15, cy+14];
+      if (dir === DIR.LEFT)  return [cx+4,  cy+4,  cx+4,  cy+14];
+      if (dir === DIR.UP)    return [cx+4,  cy+4,  cx+14, cy+4 ];
+      return                        [cx+4,  cy+14, cx+14, cy+14]; // DOWN
+    }
+
+    // Render all food tiles
+    function drawFoods() {
+      foods.forEach(f => drawBrandTile(f.x, f.y, f.brand));
+    }
+
+    // Draw a single brand tile: rounded-rect background + label text
+    function drawBrandTile(gx, gy, brand) {
+      const x = gx * GRID + 1;
+      const y = gy * GRID + 1;
+      const w = GRID - 2;
+      const h = GRID - 2;
+      const r = 3; // corner radius
+
+      ctx.fillStyle = brand.bg;
+      roundRect(x, y, w, h, r);
+      ctx.fill();
+
+      ctx.fillStyle = brand.fg;
+      // Slightly smaller font for longer labels to keep them inside the tile
+      ctx.font = `bold ${brand.label.length > 3 ? 6 : 7}px Helvetica Neue, Arial, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(brand.label, x + w / 2, y + h / 2 + 0.5);
+    }
+
+    // Adds a rounded-rectangle path to the current context (call fill/stroke after)
+    function roundRect(x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y,     x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x,     y + h, x,     y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x,     y,     x + r, y);
+      ctx.closePath();
+    }
+
+    // Semi-transparent white overlay with "GAME OVER" text centred on the canvas
+    function drawOverlay() {
+      draw(); // redraw game state underneath the overlay
+      ctx.fillStyle = 'rgba(255,255,255,0.82)';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#1a1a1a';
+      ctx.font = 'bold 28px Helvetica Neue, Arial, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('GAME OVER', canvas.width / 2, canvas.height / 2 - 14);
+      ctx.font = '14px Helvetica Neue, Arial, sans-serif';
+      ctx.fillStyle = '#888';
+      ctx.fillText(`Score: ${score}`, canvas.width / 2, canvas.height / 2 + 16);
+    }
+
+    // ── Keyboard controls ──────────────────────────────────────
+
+    // Maps key names to direction vectors (Arrow keys + WASD)
+    const keyMap = {
+      ArrowUp:    DIR.UP,    w: DIR.UP,    W: DIR.UP,
+      ArrowDown:  DIR.DOWN,  s: DIR.DOWN,  S: DIR.DOWN,
+      ArrowLeft:  DIR.LEFT,  a: DIR.LEFT,  A: DIR.LEFT,
+      ArrowRight: DIR.RIGHT, d: DIR.RIGHT, D: DIR.RIGHT,
+    };
+
+    document.addEventListener('keydown', e => {
+      // Space / Enter starts or restarts the game
+      if ((e.code === 'Space' || e.code === 'Enter') && gameState !== 'running') {
+        start(); return;
+      }
+      const newDir = keyMap[e.key];
+      if (!newDir) return;
+      // Prevent the snake from reversing into itself
+      if (newDir[0] === -dir[0] && newDir[1] === -dir[1]) return;
+      nextDir = newDir;
+      e.preventDefault(); // stop arrow keys from scrolling the page
+    });
+
+    // ── Bootstrap ──────────────────────────────────────────────
+    init(); // render first frame; game loop starts only on SPACE/Enter
+  </script>
+</body>
+</html>
